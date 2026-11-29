@@ -10,3 +10,16 @@ export {
 } from "./muxed.js";
 export { txHashHex } from "./hash.js";
 export { TESTNET, PUBLIC, type NetworkConfig } from "./network.js";
+export {
+  LOCAL_CODE,
+  LOCAL_PER_USDC,
+  USDC_CODE,
+  bootstrapTestnet,
+  fundWithFriendbot,
+  generateTestnetKeys,
+  testnetAssets,
+  type BootstrapOptions,
+  type TestnetAssets,
+  type TestnetKeys,
+} from "./bootstrap.js";
+export { formatEnv, parseEnv, readEnvFile, writeSecretFile } from "./envfile.js";

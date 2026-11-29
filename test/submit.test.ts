@@ -102,3 +102,34 @@ describe("submit", () => {
     expect(submit).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("read", () => {
+  const server = fakeServer(async () => ({}), notFound);
+
+  it("retries a network failure then returns the value", async () => {
+    const s = createStellar({ ...TESTNET, server, ...fast });
+    const fn = vi.fn().mockRejectedValueOnce(new Error("socket hang up")).mockResolvedValueOnce("ok");
+    expect(await s.read(fn)).toBe("ok");
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a 503", async () => {
+    const s = createStellar({ ...TESTNET, server, ...fast });
+    const fn = vi.fn().mockRejectedValueOnce(httpErr(503)).mockResolvedValueOnce(1);
+    expect(await s.read(fn)).toBe(1);
+  });
+
+  it("does not retry a 404", async () => {
+    const s = createStellar({ ...TESTNET, server, ...fast });
+    const fn = vi.fn().mockRejectedValue(httpErr(404));
+    await expect(s.read(fn)).rejects.toMatchObject({ response: { status: 404 } });
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws the last error after max attempts", async () => {
+    const s = createStellar({ ...TESTNET, server, maxAttempts: 3, ...fast });
+    const fn = vi.fn().mockRejectedValue(new Error("down"));
+    await expect(s.read(fn)).rejects.toThrow("down");
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+});

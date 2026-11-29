@@ -1,13 +1,12 @@
 import { Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { TESTNET, createStellar, muxedAddressForLoan, txHashHex } from "../src/index.js";
+import { TESTNET, createStellar, fundWithFriendbot, muxedAddressForLoan, txHashHex } from "../src/index.js";
 
 // hits the real testnet and friendbot: STELLAR_LIVE=1 npm test
 describe.skipIf(!process.env.STELLAR_LIVE)("live testnet", () => {
   it("funds an account and submits a payment to itself", async () => {
     const kp = Keypair.random();
-    const fb = await fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`);
-    expect(fb.ok).toBe(true);
+    await fundWithFriendbot("https://friendbot.stellar.org", kp.publicKey());
 
     const s = createStellar(TESTNET);
     const account = await s.loadAccount(kp.publicKey());
@@ -26,8 +25,7 @@ describe.skipIf(!process.env.STELLAR_LIVE)("live testnet", () => {
     const payer = Keypair.random();
     const treasury = Keypair.random();
     for (const kp of [payer, treasury]) {
-      const fb = await fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`);
-      expect(fb.ok).toBe(true);
+      await fundWithFriendbot("https://friendbot.stellar.org", kp.publicKey());
     }
 
     const s = createStellar(TESTNET);

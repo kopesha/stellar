@@ -85,11 +85,28 @@ export function createStellar(opts: StellarOptions) {
     throw new StellarSubmitUncertainError(hash, maxAttempts, lastErr);
   }
 
+  /** Retries reads that fail on the network or with a 5xx, but not on a 404 or other client error. */
+  async function read<T>(fn: () => Promise<T>): Promise<T> {
+    let lastErr: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await fn();
+      } catch (e) {
+        lastErr = e;
+        const status = statusOf(e);
+        if (status !== undefined && status >= 400 && status < 500 && status !== 429) throw e;
+        if (attempt < maxAttempts) await sleep(retryDelayMs * attempt);
+      }
+    }
+    throw lastErr;
+  }
+
   return {
     server,
     passphrase: opts.passphrase,
     baseFee: opts.baseFee ?? "1000",
-    loadAccount: (id: string) => server.loadAccount(id),
+    read,
+    loadAccount: (id: string) => read(() => server.loadAccount(id)),
     submit,
   };
 }

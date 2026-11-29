@@ -21,7 +21,8 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bootstrap:testnet": "tsx scripts/bootstrap-testnet.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.4.0"
