@@ -7,6 +7,7 @@ import {
   buildPayment,
   checkRecipient,
   createStellar,
+  fetchInboundPayments,
   fundWithFriendbot,
   muxedAddressForLoan,
   readEnvFile,
@@ -89,4 +90,20 @@ describe.skipIf(!process.env.STELLAR_LIVE || !existsSync(keyFile))("live payout"
     const after = assetBalance(await s.loadAccount(borrower.publicKey()), usdc);
     expect(after - before).toBeCloseTo(1.25, 7);
   }, 90_000);
+});
+
+// the two repayments below were made on testnet and stay there, so this checks the parser against live Horizon
+describe.skipIf(!process.env.STELLAR_LIVE)("live payment feed", () => {
+  const treasury = "GADI6NKSRUO3IUGSD4UZM2A3DIACU3YDMMFV5K3RJIL6CNARJYXUPFMY";
+  const directTx = "254e2353c37711c89184a11668bd598dd4f78eb9c73ec984a44907d795579505";
+  const pathTx = "cbd23238f81da36462a3579319fef9fcf92046d47a638ba764e5432d27d2f2b4";
+
+  it("finds the repayments in the treasury's real history", async () => {
+    const s = createStellar(TESTNET);
+    const page = await fetchInboundPayments(s, treasury, { cursor: "0", limit: 200 });
+    const direct = page.payments.find((p) => p.txHash === directTx);
+    const path = page.payments.find((p) => p.txHash === pathTx);
+    expect(direct).toMatchObject({ muxedId: "7", amount: "5.0000000", kind: "payment" });
+    expect(path).toMatchObject({ muxedId: "7", amount: "3.0000000", sent: { assetCode: "KESX", amount: "390.0000000" } });
+  }, 60_000);
 });

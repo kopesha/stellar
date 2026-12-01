@@ -27,3 +27,11 @@ export {
 export { formatEnv, parseEnv, readEnvFile, writeSecretFile } from "./envfile.js";
 export { assetBalance, checkRecipient, hasTrustline, type RecipientCheck } from "./assets.js";
 export { buildPayment, parseTransaction, toStellarAmount, txExpired, type PaymentInput } from "./payment.js";
+export {
+  fetchInboundPayments,
+  latestCursor,
+  parseIncoming,
+  type FeedPage,
+  type IncomingPayment,
+  type PaymentKind,
+} from "./feed.js";
