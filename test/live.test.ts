@@ -1,6 +1,18 @@
+import { existsSync } from "node:fs";
 import { Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { TESTNET, createStellar, fundWithFriendbot, muxedAddressForLoan, txHashHex } from "../src/index.js";
+import {
+  TESTNET,
+  assetBalance,
+  buildPayment,
+  checkRecipient,
+  createStellar,
+  fundWithFriendbot,
+  muxedAddressForLoan,
+  readEnvFile,
+  testnetAssets,
+  txHashHex,
+} from "../src/index.js";
 
 // hits the real testnet and friendbot: STELLAR_LIVE=1 npm test
 describe.skipIf(!process.env.STELLAR_LIVE)("live testnet", () => {
@@ -46,5 +58,35 @@ describe.skipIf(!process.env.STELLAR_LIVE)("live testnet", () => {
     expect(op.to).toBe(treasury.publicKey());
     expect(op.to_muxed).toBe(muxed);
     expect(op.to_muxed_id).toBe(String(loanId));
+  }, 90_000);
+});
+
+// needs the accounts from `npm run bootstrap:testnet`, keys stay inside this process
+const keyFile = process.env.TESTNET_ENV_FILE ?? ".env.testnet";
+describe.skipIf(!process.env.STELLAR_LIVE || !existsSync(keyFile))("live payout", () => {
+  it("pays USDC from the treasury and finds it by hash", async () => {
+    const env = readEnvFile(keyFile);
+    const treasury = Keypair.fromSecret(env.TREASURY_SECRET!);
+    const borrower = Keypair.fromSecret(env.BORROWER_SECRET!);
+    const { usdc } = testnetAssets(Keypair.fromSecret(env.ISSUER_SECRET!).publicKey());
+
+    const s = createStellar(TESTNET);
+    expect(await checkRecipient(s, borrower.publicKey(), usdc)).toEqual({ ok: true });
+    expect(await checkRecipient(s, Keypair.random().publicKey(), usdc)).toEqual({ ok: false, reason: "account_missing" });
+
+    const before = assetBalance(await s.loadAccount(borrower.publicKey()), usdc);
+    const tx = await buildPayment(s, {
+      source: treasury,
+      destination: borrower.publicKey(),
+      asset: usdc,
+      amount: 1.25,
+      memoText: "kopesha live test",
+    });
+    const res = await s.submit(tx);
+    expect(res.hash).toBe(txHashHex(tx));
+
+    expect(await s.lookupTransaction(res.hash)).toMatchObject({ hash: res.hash });
+    const after = assetBalance(await s.loadAccount(borrower.publicKey()), usdc);
+    expect(after - before).toBeCloseTo(1.25, 7);
   }, 90_000);
 });

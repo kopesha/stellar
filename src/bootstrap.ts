@@ -1,4 +1,5 @@
 import { Asset, Keypair, Operation, TransactionBuilder, type Horizon, type xdr } from "@stellar/stellar-sdk";
+import { assetBalance as balanceOf, hasTrustline as hasTrust } from "./assets.js";
 import type { Stellar } from "./stellar.js";
 
 export const USDC_CODE = "USDC";
@@ -29,19 +30,6 @@ const MAKER_USDC = 50_000;
 const BORROWER_LOCAL = 20_000;
 
 type Account = Horizon.AccountResponse;
-
-function balanceOf(account: Account, asset: Asset): number {
-  const b = account.balances.find(
-    (x) => "asset_code" in x && x.asset_code === asset.getCode() && x.asset_issuer === asset.getIssuer(),
-  );
-  return b ? Number(b.balance) : 0;
-}
-
-function hasTrust(account: Account, asset: Asset): boolean {
-  return account.balances.some(
-    (x) => "asset_code" in x && x.asset_code === asset.getCode() && x.asset_issuer === asset.getIssuer(),
-  );
-}
 
 // friendbot drops connections now and then, so retry before giving up
 export async function fundWithFriendbot(baseUrl: string, address: string, attempts = 5) {

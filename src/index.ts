@@ -1,3 +1,5 @@
+// re-exported so apps use the same copy of the sdk as this library
+export { Account, Asset, Keypair, StrKey, type Transaction } from "@stellar/stellar-sdk";
 export { createStellar, type Stellar, type StellarOptions, type SubmitResult } from "./stellar.js";
 export { StellarTxError, StellarSubmitUncertainError, type ResultCodes } from "./errors.js";
 export {
@@ -23,3 +25,5 @@ export {
   type TestnetKeys,
 } from "./bootstrap.js";
 export { formatEnv, parseEnv, readEnvFile, writeSecretFile } from "./envfile.js";
+export { assetBalance, checkRecipient, hasTrustline, type RecipientCheck } from "./assets.js";
+export { buildPayment, parseTransaction, toStellarAmount, txExpired, type PaymentInput } from "./payment.js";

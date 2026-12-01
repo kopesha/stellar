@@ -106,6 +106,8 @@ export function createStellar(opts: StellarOptions) {
     passphrase: opts.passphrase,
     baseFee: opts.baseFee ?? "1000",
     read,
+    /** Looks a transaction up by hash, undefined if the network has not recorded it. */
+    lookupTransaction: findTx,
     loadAccount: (id: string) => read(() => server.loadAccount(id)),
     submit,
   };
