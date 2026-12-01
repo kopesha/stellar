@@ -29,8 +29,12 @@ export { assetBalance, checkRecipient, hasTrustline, type RecipientCheck } from 
 export { buildPayment, parseTransaction, toStellarAmount, txExpired, type PaymentInput } from "./payment.js";
 export {
   fetchInboundPayments,
+  fetchPayments,
   latestCursor,
   parseIncoming,
+  parsePayment,
+  readAllPayments,
+  type AccountPayment,
   type FeedPage,
   type IncomingPayment,
   type PaymentKind,

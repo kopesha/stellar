@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { TESTNET, createStellar, fetchInboundPayments, latestCursor, parseIncoming } from "../src/index.js";
+import {
+  TESTNET,
+  createStellar,
+  fetchInboundPayments,
+  fetchPayments,
+  latestCursor,
+  parseIncoming,
+  parsePayment,
+  readAllPayments,
+} from "../src/index.js";
 
 // the treasury's real payment history on testnet
 const treasury = "GADI6NKSRUO3IUGSD4UZM2A3DIACU3YDMMFV5K3RJIL6CNARJYXUPFMY";
@@ -138,5 +147,66 @@ describe("latestCursor", () => {
   it("starts at zero for an account with no history", async () => {
     const { s } = stubbed([[]]);
     expect(await latestCursor(s, treasury)).toBe("0");
+  });
+});
+
+describe("parsePayment", () => {
+  it("reads what the account paid out, with who was paid", () => {
+    const out = parsePayment(payout2, treasury)!;
+    expect(out).toMatchObject({
+      direction: "out",
+      from: treasury,
+      to: "GBAIFNSW63Z4V2WISV4APPI4NXKATNOU3WN7UHGP6O5EC6DF427B4CJ4",
+      amount: "25.0000000",
+      assetCode: "USDC",
+      operationId: payout2.id,
+      txHash: payout2.transaction_hash,
+    });
+  });
+
+  it("reads inbound payments the same as before, marked as inbound", () => {
+    expect(parsePayment(direct, treasury)).toEqual({ ...parseIncoming(direct, treasury), direction: "in" });
+    expect(parsePayment(path, treasury)!.sent?.amount).toBe("390.0000000");
+  });
+
+  it("skips what is neither a payment nor involves the account", () => {
+    expect(parsePayment(createAccount, treasury)).toBeUndefined();
+    expect(parsePayment(direct, "GBAIFNSW63Z4V2WISV4APPI4NXKATNOU3WN7UHGP6O5EC6DF427B4CJ4")!.direction).toBe("out");
+    expect(parsePayment(direct, "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")).toBeUndefined();
+  });
+
+  it("skips a failed transaction and a payment to oneself", () => {
+    expect(parsePayment({ ...payout1, transaction_successful: false }, treasury)).toBeUndefined();
+    expect(parsePayment({ ...payout1, to: treasury }, treasury)).toBeUndefined();
+  });
+});
+
+describe("fetchPayments and readAllPayments", () => {
+  it("returns both directions from a mixed page", async () => {
+    const { s } = stubbed([history]);
+    const page = await fetchPayments(s, treasury, { cursor: "0" });
+    expect(page.payments.map((p) => [p.direction, p.amount])).toEqual([
+      ["in", "100000.0000000"],
+      ["out", "1.2500000"],
+      ["out", "25.0000000"],
+      ["in", "5.0000000"],
+      ["in", "3.0000000"],
+    ]);
+    expect(page.nextCursor).toBe(path.paging_token);
+  });
+
+  it("reads the whole history across pages", async () => {
+    const { s, calls } = stubbed([history.slice(0, 2), history.slice(2, 4), history.slice(4, 6), []]);
+    const all = await readAllPayments(s, treasury, { pageSize: 2 });
+    expect(all.map((p) => p.operationId)).toEqual([funding.id, payout1.id, payout2.id, direct.id, path.id]);
+    expect(calls.map((c) => c.cursor)).toEqual(["0", history[1].paging_token, history[3].paging_token, path.paging_token]);
+  });
+
+  it("stops after a short page and returns nothing for an empty account", async () => {
+    const one = stubbed([history]);
+    expect((await readAllPayments(one.s, treasury)).length).toBe(5);
+    expect(one.calls).toHaveLength(1);
+    const none = stubbed([[]]);
+    expect(await readAllPayments(none.s, treasury)).toEqual([]);
   });
 });

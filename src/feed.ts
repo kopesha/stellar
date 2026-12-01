@@ -50,10 +50,14 @@ interface HorizonOp {
   source_asset_issuer?: string;
 }
 
-/** Turns one Horizon operation into an incoming payment, or undefined if it is not one for this account. */
-export function parseIncoming(op: HorizonOp, account: string): IncomingPayment | undefined {
+/** A payment in or out of the watched account. For an outbound one, `to` is who was paid. */
+export interface AccountPayment extends IncomingPayment {
+  direction: "in" | "out";
+}
+
+function toPayment(op: HorizonOp): IncomingPayment | undefined {
   if (!KINDS.has(op.type) || op.transaction_successful === false) return undefined;
-  if (op.to !== account || op.from === account || op.amount === undefined || !op.from) return undefined;
+  if (!op.to || !op.from || op.amount === undefined) return undefined;
 
   const native = op.asset_type === "native";
   const sent =
@@ -81,8 +85,23 @@ export function parseIncoming(op: HorizonOp, account: string): IncomingPayment |
   };
 }
 
-export interface FeedPage {
-  payments: IncomingPayment[];
+/** Turns one Horizon operation into an incoming payment, or undefined if it is not one for this account. */
+export function parseIncoming(op: HorizonOp, account: string): IncomingPayment | undefined {
+  if (op.to !== account || op.from === account) return undefined;
+  return toPayment(op);
+}
+
+/** Like parseIncoming but also reads what the account paid out. Moves between the account and itself are skipped. */
+export function parsePayment(op: HorizonOp, account: string): AccountPayment | undefined {
+  const p = toPayment(op);
+  if (!p || p.to === p.from) return undefined;
+  if (p.to === account) return { ...p, direction: "in" };
+  if (p.from === account) return { ...p, direction: "out" };
+  return undefined;
+}
+
+export interface FeedPage<T = IncomingPayment> {
+  payments: T[];
   /** where to continue, moves past every record it looked at, not only the payments */
   nextCursor: string;
   scanned: number;
@@ -90,18 +109,38 @@ export interface FeedPage {
 
 type Reader = Pick<Stellar, "read" | "server">;
 
-/** One page of the account's operations after a cursor, oldest first, keeping only inbound payments. */
-export async function fetchInboundPayments(
+async function readPage<T>(
   s: Reader,
   account: string,
   opts: { cursor: string; limit?: number },
-): Promise<FeedPage> {
+  parse: (op: HorizonOp, account: string) => T | undefined,
+): Promise<FeedPage<T>> {
   const page = await s.read(() =>
     s.server.payments().forAccount(account).cursor(opts.cursor).order("asc").limit(opts.limit ?? 200).call(),
   );
   const records = page.records as unknown as HorizonOp[];
-  const payments = records.flatMap((r) => parseIncoming(r, account) ?? []);
+  const payments = records.flatMap((r) => parse(r, account) ?? []);
   return { payments, nextCursor: records.at(-1)?.paging_token ?? opts.cursor, scanned: records.length };
+}
+
+/** One page of the account's operations after a cursor, oldest first, keeping only inbound payments. */
+export const fetchInboundPayments = (s: Reader, account: string, opts: { cursor: string; limit?: number }) =>
+  readPage(s, account, opts, parseIncoming);
+
+/** One page after a cursor, oldest first, with payments in both directions. */
+export const fetchPayments = (s: Reader, account: string, opts: { cursor: string; limit?: number }) =>
+  readPage(s, account, opts, parsePayment);
+
+/** The account's whole payment history, in both directions, oldest first. */
+export async function readAllPayments(s: Reader, account: string, opts: { pageSize?: number } = {}): Promise<AccountPayment[]> {
+  const pageSize = opts.pageSize ?? 200;
+  const all: AccountPayment[] = [];
+  for (let cursor = "0"; ; ) {
+    const page = await fetchPayments(s, account, { cursor, limit: pageSize });
+    all.push(...page.payments);
+    if (page.scanned < pageSize) return all;
+    cursor = page.nextCursor;
+  }
 }
 
 /** The cursor of the newest operation on the account, to start watching from now without replaying history. */

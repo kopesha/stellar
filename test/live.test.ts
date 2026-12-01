@@ -11,6 +11,7 @@ import {
   fundWithFriendbot,
   muxedAddressForLoan,
   quoteRepayment,
+  readAllPayments,
   readEnvFile,
   testnetAssets,
   txHashHex,
@@ -119,4 +120,15 @@ describe.skipIf(!process.env.STELLAR_LIVE)("live repayment quote", () => {
     expect(q?.sendMax).toBe("393.9000000");
     expect(q?.path).toEqual([]);
   }, 60_000);
+});
+
+// the treasury from the earlier demo run: its payout and repayments are permanent on testnet
+describe.skipIf(!process.env.STELLAR_LIVE)("live two direction history", () => {
+  it("sees both the payout and the repayments in the old treasury's history", async () => {
+    const all = await readAllPayments(createStellar(TESTNET), "GADI6NKSRUO3IUGSD4UZM2A3DIACU3YDMMFV5K3RJIL6CNARJYXUPFMY");
+    const payout = all.find((p) => p.txHash === "76ba84a18bb189788da389fde0cb2973e444ac8915b749c8acf0273fa5354f73");
+    const repayment = all.find((p) => p.txHash === "254e2353c37711c89184a11668bd598dd4f78eb9c73ec984a44907d795579505");
+    expect(payout).toMatchObject({ direction: "out", amount: "25.0000000", assetCode: "USDC" });
+    expect(repayment).toMatchObject({ direction: "in", amount: "5.0000000", muxedId: "7" });
+  }, 90_000);
 });
