@@ -2,6 +2,23 @@
   "name": "@kopesha/stellar",
   "version": "0.1.0",
   "description": "Stellar helpers for loan payouts and repayments: muxed ids, payments, path payments",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kopesha/stellar.git"
+  },
+  "homepage": "https://github.com/kopesha/stellar#readme",
+  "bugs": {
+    "url": "https://github.com/kopesha/stellar/issues"
+  },
+  "keywords": [
+    "stellar",
+    "muxed-account",
+    "path-payment",
+    "usdc",
+    "microfinance",
+    "typescript"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -15,14 +32,17 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "bootstrap:testnet": "tsx scripts/bootstrap-testnet.ts"
+    "bootstrap:testnet": "tsx scripts/bootstrap-testnet.ts",
+    "prepare": "npm run build"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.4.0"
