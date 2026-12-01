@@ -35,3 +35,11 @@ export {
   type IncomingPayment,
   type PaymentKind,
 } from "./feed.js";
+export {
+  NoPathError,
+  buildRepayment,
+  quoteRepayment,
+  withSlippage,
+  type RepaymentInput,
+  type RepaymentQuote,
+} from "./repayment.js";

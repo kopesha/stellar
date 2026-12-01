@@ -10,6 +10,7 @@ import {
   fetchInboundPayments,
   fundWithFriendbot,
   muxedAddressForLoan,
+  quoteRepayment,
   readEnvFile,
   testnetAssets,
   txHashHex,
@@ -105,5 +106,17 @@ describe.skipIf(!process.env.STELLAR_LIVE)("live payment feed", () => {
     const path = page.payments.find((p) => p.txHash === pathTx);
     expect(direct).toMatchObject({ muxedId: "7", amount: "5.0000000", kind: "payment" });
     expect(path).toMatchObject({ muxedId: "7", amount: "3.0000000", sent: { assetCode: "KESX", amount: "390.0000000" } });
+  }, 60_000);
+});
+
+// reads the real order book the bootstrap set up: 130 KESX per USDC
+describe.skipIf(!process.env.STELLAR_LIVE)("live repayment quote", () => {
+  it("prices a USDC repayment in KESX from the real order book", async () => {
+    const issuer = "GCDYQWHRGYAWE3YOAF4MZVV4K3IN7XRK7JOEDA7SIS6Q7YMEGM46IUHM";
+    const { usdc, local } = testnetAssets(issuer);
+    const q = await quoteRepayment(createStellar(TESTNET), { asset: usdc, amount: 3, payWith: local });
+    expect(q?.sendAmount).toBe("390.0000000");
+    expect(q?.sendMax).toBe("393.9000000");
+    expect(q?.path).toEqual([]);
   }, 60_000);
 });
